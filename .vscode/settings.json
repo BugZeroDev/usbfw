@@ -1,0 +1,7 @@
+{
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "shellcheck.customArgs": ["-x"],
+  "files.associations": { "*.rules": "properties", "usbfw": "shellscript", "usbfw-guard": "shellscript", "usbfw-mount": "shellscript", "*.conf": "properties" },
+  "terminal.integrated.defaultProfile.linux": "bash"
+}

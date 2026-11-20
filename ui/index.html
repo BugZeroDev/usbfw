@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>usbfw - USB Hardware Firewall</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>usbfw</h1>
+        <span class="sub">BadUSB &amp; Peripheral Hardware Firewall</span>
+      </div>
+    </div>
+    <div class="pills" id="pills"></div>
+  </header>
+
+  <div class="banner" id="demo-banner" hidden>
+    <span><strong>Demo mode</strong> - mock data, nothing is connected to a kernel.</span>
+    <button class="btn" id="btn-simulate" type="button">Simulate BadUSB plug-in</button>
+  </div>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" data-tab="devices"   type="button">Devices</button>
+    <button class="tab" role="tab" data-tab="whitelist" type="button">Whitelist</button>
+    <button class="tab" role="tab" data-tab="storage"   type="button">Storage</button>
+    <button class="tab" role="tab" data-tab="log"       type="button">Event log</button>
+    <button class="tab" role="tab" data-tab="settings"  type="button">Settings</button>
+  </nav>
+
+  <main>
+    <section id="tab-devices"   class="panel"></section>
+    <section id="tab-whitelist" class="panel" hidden></section>
+    <section id="tab-storage"   class="panel" hidden></section>
+    <section id="tab-log"       class="panel" hidden></section>
+    <section id="tab-settings"  class="panel" hidden></section>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <dialog id="dlg">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-body"></p>
+    <div id="dlg-extra" hidden>
+      <label for="dlg-input" id="dlg-label"></label>
+      <input id="dlg-input" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="dlg-actions">
+      <button class="btn" id="dlg-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="dlg-ok" type="button">OK</button>
+    </div>
+  </dialog>
+
+  <div id="login" class="login" hidden>
+    <div class="login-card">
+      <h2>Access token required</h2>
+      <p>Run <code>sudo usbfw ui</code> on the machine and open the printed URL, or paste the token from
+         <code>/etc/usbfw/ui.token</code>.</p>
+      <input id="token-input" type="password" placeholder="token" autocomplete="off">
+      <button class="btn primary" id="token-save" type="button">Connect</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

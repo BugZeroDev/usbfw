@@ -1,0 +1,17 @@
+[Unit]
+Description=USB hardware firewall: hold new USB devices until policy approves them
+DefaultDependencies=no
+After=systemd-udevd.service local-fs.target
+Before=sysinit.target display-manager.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/usbfw lockdown on
+# Re-evaluate devices that were plugged in before this service started
+ExecStart=/usr/local/sbin/usbfw scan
+ExecStop=/usr/local/sbin/usbfw lockdown off
+
+[Install]
+WantedBy=sysinit.target

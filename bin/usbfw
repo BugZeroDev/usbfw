@@ -1,0 +1,384 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  usbfw  -  command line interface of the BadUSB & Peripheral Hardware Firewall
+# ============================================================================
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+for _c in "$SELF_DIR/../lib/usbfw-lib.sh" /usr/local/lib/usbfw/usbfw-lib.sh; do
+    # shellcheck source=../lib/usbfw-lib.sh
+    [[ -r $_c ]] && { . "$_c"; break; }
+done
+declare -F inspect_dev >/dev/null || { echo "usbfw: library not found" >&2; exit 1; }
+load_config
+
+if [[ -t 1 ]]; then R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; B=$'\e[1m'; Z=$'\e[0m'; else R=; G=; Y=; B=; Z=; fi
+
+USB_DEVICES="$SYSFS_ROOT/bus/usb/devices"
+
+need_root() {
+    [[ ${USBFW_TEST:-} == 1 || $EUID -eq 0 ]] || { echo "${R}usbfw: this command needs root (use sudo)${Z}" >&2; exit 1; }
+}
+valid_busid() { [[ $1 =~ ^[0-9]+-[0-9]+(\.[0-9]+)*$ ]]; }
+
+# iterate real devices (skip root hubs and interface nodes)
+each_device() {            # callback
+    local p name
+    for p in "$USB_DEVICES"/*; do
+        [[ -e $p ]] || continue
+        name="${p##*/}"
+        is_root_hub "$name" && continue
+        is_interface "$name" && continue
+        "$1" "$p"
+    done
+}
+
+usage() {
+cat <<EOF
+${B}usbfw $USBFW_VERSION${Z} - BadUSB & Peripheral Hardware Firewall
+
+  usbfw status                    lockdown state, mode, policy, counters
+  usbfw list                      every attached USB device with verdict + reason
+  usbfw allow <busid> [-p] [-y]   authorize a blocked device (-p: also whitelist, -y: allow BadUSB-like combos)
+  usbfw block <busid>             deauthorize a device right now (drivers are unbound)
+  usbfw whitelist list            show whitelist
+  usbfw whitelist add <busid>     whitelist a device (VID:PID + serial + descriptor fingerprint)
+  usbfw whitelist current         whitelist every attached device the policy would otherwise block
+  usbfw whitelist remove <n>      remove entry number <n> (see 'whitelist list')
+  usbfw lockdown on|off           set authorized_default on every USB host controller
+  usbfw scan                      re-apply policy to everything that is attached right now
+  usbfw mounts                    USB filesystems mounted by the firewall
+  usbfw eject <dev>               unmount e.g. sdb1
+  usbfw log [-f] [N]              show / follow the log
+  usbfw panic                     emergency: lockdown off + authorize everything
+  usbfw config show|set KEY VAL   view / change policy settings (validated)
+  usbfw ui                        print (and try to open) the web dashboard URL
+  usbfw state --json              everything the web UI needs, as one JSON document
+                                  (also: list --json, status --json, whitelist list --json, mounts --json)
+EOF
+}
+
+# ---------------------------------------------------------------- status ----
+collect_status() {
+    ST_HC=0; ST_LOCKED=0; ST_WL=0; ST_AUTH=0; ST_HELD=0; ST_ALERTS=0
+    local p v
+    for p in "$USB_DEVICES"/usb*; do
+        [[ -e $p ]] || continue
+        v="$(read_attr "$p/authorized_default")"
+        ST_HC=$((ST_HC+1)); [[ $v != 1 && -n $v ]] && ST_LOCKED=$((ST_LOCKED+1))
+    done
+    [[ -r $(wl_file) ]] && ST_WL=$(grep -cv '^[[:space:]]*\(#\|$\)' "$(wl_file)")
+    _cnt() { inspect_dev "$1"; if [[ $AUTH == 1 ]]; then ST_AUTH=$((ST_AUTH+1)); else ST_HELD=$((ST_HELD+1)); fi; }
+    each_device _cnt
+    [[ -r $USBFW_LOG ]] && ST_ALERTS=$(grep -c '\[ALERT\]' "$USBFW_LOG")
+    return 0
+}
+
+cmd_status() {
+    collect_status
+    echo "${B}usbfw $USBFW_VERSION${Z}   mode=$MODE  hid_policy=$HID_POLICY  net_policy=$NET_POLICY  trust_internal=$TRUST_INTERNAL"
+    if (( ST_HC == 0 )); then echo "host controllers : none found"
+    elif (( ST_LOCKED == ST_HC )); then echo "lockdown         : ${G}ACTIVE${Z} on $ST_HC/$ST_HC host controllers (new devices start unauthorized)"
+    else echo "lockdown         : ${R}INCOMPLETE${Z} ($ST_LOCKED/$ST_HC controllers locked) -> run: sudo usbfw lockdown on"; fi
+    echo "whitelist        : $ST_WL entr$([[ $ST_WL == 1 ]] && echo y || echo ies)"
+    echo "devices          : $ST_AUTH authorized, $ST_HELD held/blocked"
+    echo "alerts logged    : $ST_ALERTS"
+}
+
+# ------------------------------------------------------- JSON interface ----
+# Consumed by ui/usbfw-ui.py.  Every string goes through json_esc.
+jb() { if (( $1 )); then printf true; else printf false; fi; }
+
+json_status() {
+    collect_status
+    local active=0; (( ST_HC > 0 && ST_LOCKED == ST_HC )) && active=1
+    printf '{"version":"%s","mode":"%s","hid_policy":"%s","net_policy":"%s","lockdown":{"controllers":%d,"locked":%d,"active":%s},"whitelist":%d,"authorized":%d,"held":%d,"alerts":%d}' \
+        "$(json_esc "$USBFW_VERSION")" "$(json_esc "$MODE")" "$(json_esc "$HID_POLICY")" "$(json_esc "$NET_POLICY")" \
+        "$ST_HC" "$ST_LOCKED" "$(jb $active)" "$ST_WL" "$ST_AUTH" "$ST_HELD" "$ST_ALERTS"
+}
+
+json_devices() {
+    local first=1 p name k classes ifaces wl bad internal
+    printf '['
+    for p in "$USB_DEVICES"/*; do
+        [[ -e $p ]] || continue
+        name="${p##*/}"
+        is_root_hub "$name" && continue
+        is_interface "$name" && continue
+        inspect_dev "$p"
+        (( first )) || printf ','; first=0
+        classes=""; ifaces=""
+        for k in "${DESC_IFACES[@]}"; do
+            classes+="\"$(json_esc "$(iface_label "$k")")\","
+            ifaces+="\"$(json_esc "$k")\","
+        done
+        wl=0; whitelist_match "$VID" "$PID" "$SERIAL_T" "$FP" && wl=1
+        bad=0; (( HAS_HID && HAS_STORAGE )) && bad=1
+        internal=0; [[ $REMOVABLE == fixed ]] && internal=1
+        printf '{"busid":"%s","vid":"%s","pid":"%s","serial":"%s","manufacturer":"%s","product":"%s","authorized":%s,"removable":"%s","classes":[%s],"ifaces":[%s],"verdict":"%s","reason":"%s","fingerprint":"%s","badusb":%s,"whitelisted":%s,"internal":%s,"malformed":%s}' \
+            "$(json_esc "$BUSID")" "$(json_esc "$VID")" "$(json_esc "$PID")" "$(json_esc "$SERIAL_T")" \
+            "$(json_esc "$MANUF")" "$(json_esc "$PRODUCT")" "$([[ $AUTH == 1 ]] && printf true || printf false)" \
+            "$(json_esc "$REMOVABLE")" "${classes%,}" "${ifaces%,}" "$VERDICT" "$(json_esc "$REASON")" "$(json_esc "$FP")" \
+            "$(jb $bad)" "$(jb $wl)" "$(jb $internal)" "$(jb "$DESC_MALFORMED")"
+    done
+    printf ']'
+}
+
+json_whitelist() {
+    local f first=1 n=0 vp ser fp com dt
+    f="$(wl_file)"
+    printf '['
+    if [[ -r $f ]]; then
+        while IFS='|' read -r vp ser fp com dt || [[ -n $vp ]]; do
+            [[ -z $vp || $vp == \#* ]] && continue
+            n=$((n+1)); (( first )) || printf ','; first=0
+            printf '{"n":%d,"id":"%s","serial":"%s","fingerprint":"%s","comment":"%s","date":"%s"}' \
+                "$n" "$(json_esc "$vp")" "$(json_esc "$ser")" "$(json_esc "$fp")" "$(json_esc "$com")" "$(json_esc "$dt")"
+        done < "$f"
+    fi
+    printf ']'
+}
+
+json_mounts() {
+    local f first=1 mp
+    printf '['
+    for f in "$USBFW_RUN"/mounts/*; do
+        [[ -r $f ]] || continue
+        IFS= read -r mp < "$f"
+        (( first )) || printf ','; first=0
+        printf '{"dev":"%s","mountpoint":"%s"}' "$(json_esc "${f##*/}")" "$(json_esc "$mp")"
+    done
+    printf ']'
+}
+
+CONFIG_KEYS="MODE HID_POLICY NET_POLICY OTHER_POLICY ALLOW_HUBS TRUST_INTERNAL NOTIFY MOUNT_READONLY"
+json_config() {
+    local k first=1
+    printf '{'
+    for k in $CONFIG_KEYS; do
+        (( first )) || printf ','; first=0
+        printf '"%s":"%s"' "$k" "$(json_esc "${!k}")"
+    done
+    printf ',"ALLOWED_FS":"%s","MOUNT_BASE":"%s"}' "$(json_esc "$ALLOWED_FS")" "$(json_esc "$MOUNT_BASE")"
+}
+
+json_state() {
+    printf '{"status":';    json_status
+    printf ',"devices":';   json_devices
+    printf ',"whitelist":'; json_whitelist
+    printf ',"mounts":';    json_mounts
+    printf ',"config":';    json_config
+    printf '}\n'
+}
+
+# ---------------------------------------------------------------- config ----
+config_valid() {          # KEY VALUE
+    case "$1" in
+        MODE)                                   [[ $2 == enforce || $2 == audit ]] ;;
+        HID_POLICY|NET_POLICY|OTHER_POLICY)     [[ $2 == allow   || $2 == block ]] ;;
+        ALLOW_HUBS|TRUST_INTERNAL|NOTIFY|MOUNT_READONLY) [[ $2 == yes || $2 == no ]] ;;
+        *) return 1 ;;
+    esac
+}
+
+cmd_config() {
+    case "${1:-show}" in
+        show)
+            if [[ ${2:-} == --json ]]; then json_config; echo; return; fi
+            local k; for k in $CONFIG_KEYS; do printf '%-16s %s\n' "$k" "${!k}"; done ;;
+        set)
+            need_root
+            local key="${2:-}" val="${3:-}" f="$USBFW_ETC/usbfw.conf"
+            config_valid "$key" "$val" || { echo "invalid setting: '$key' = '$val' (see 'usbfw config show')" >&2; exit 2; }
+            mkdir -p "$USBFW_ETC"; [[ -e $f ]] || : > "$f"
+            if grep -q "^$key=" "$f"; then sed -i "s/^$key=.*/$key=$val/" "$f"; else printf '%s=%s\n' "$key" "$val" >> "$f"; fi
+            log INFO "CONFIG $key=$val"
+            echo "$key=$val" ;;
+        *) usage; exit 2 ;;
+    esac
+}
+
+cmd_ui() {
+    need_root
+    local tok="$USBFW_ETC/ui.token"
+    [[ -r $tok ]] || { echo "UI token not found ($tok). Is usbfw-ui.service installed? (sudo systemctl status usbfw-ui)" >&2; exit 1; }
+    local url t; t="$(<"$tok")"; url="http://127.0.0.1:${UI_PORT}/#token=$t"
+    echo "Open this URL in your browser (it contains the access token - do not share it):"
+    echo "  $url"
+    if [[ -n ${SUDO_USER:-} ]] && command -v xdg-open >/dev/null 2>&1; then
+        sudo -u "$SUDO_USER" xdg-open "$url" >/dev/null 2>&1 &
+    fi
+}
+
+# ------------------------------------------------------------------ list ----
+cmd_list() {
+    printf '%s%-9s %-9s %-6s %-26s %-6s %s%s\n' "$B" BUSID ID AUTH CLASSES VERDICT "PRODUCT / REASON" "$Z"
+    _row() {
+        inspect_dev "$1"
+        local a vc
+        [[ $AUTH == 1 ]] && { a="yes"; } || { a="no"; }
+        if [[ $VERDICT == ALLOW ]]; then vc="$G"; else vc="$R"; fi
+        printf '%-9s %-9s %-6s %-26s %s%-6s%s %s\n' "$BUSID" "$VID:$PID" "$a" "${CLASS_LABEL:0:26}" "$vc" "$VERDICT" "$Z" "${PRODUCT:-?}"
+        printf '%-9s %-9s %-6s %-26s %-6s %s%s%s\n' "" "" "" "" "" "$Y" "-> $REASON" "$Z"
+    }
+    each_device _row
+}
+
+# ----------------------------------------------------------------- allow ----
+cmd_allow() {
+    need_root
+    local busid="" perm=0 yes=0 a
+    for a in "$@"; do
+        case "$a" in -p|--permanent) perm=1 ;; -y|--yes) yes=1 ;; *) busid="$a" ;; esac
+    done
+    valid_busid "$busid" || { echo "usage: usbfw allow <busid> [-p] [-y]   (see 'usbfw list')"; exit 2; }
+    local dir="$USB_DEVICES/$busid"
+    [[ -e $dir ]] || { echo "no such device: $busid"; exit 1; }
+    inspect_dev "$dir"
+    if (( HAS_HID && HAS_STORAGE )) && (( ! yes )); then
+        echo "${R}Refusing:${Z} $busid ($VID:$PID '$PRODUCT') is a storage + HID composite device."
+        echo "This is exactly what a BadUSB attack looks like. If you are CERTAIN it is a"
+        echo "legitimate device (e.g. a keyboard with a built-in card reader), repeat with -y."
+        exit 1
+    fi
+    set_authorized "$dir" 1
+    log INFO "MANUAL-ALLOW bus=$BUSID id=$VID:$PID classes=[$CLASS_LABEL] permanent=$perm"
+    (( perm )) && whitelist_add "$VID" "$PID" "$SERIAL_T" "$FP" "$PRODUCT"
+    echo "${G}authorized${Z} $busid ($VID:$PID $PRODUCT)$( ((perm)) && echo ' and added to whitelist')"
+}
+
+cmd_block() {
+    need_root
+    valid_busid "${1:-}" || { echo "usage: usbfw block <busid>"; exit 2; }
+    local dir="$USB_DEVICES/$1"
+    [[ -e $dir ]] || { echo "no such device: $1"; exit 1; }
+    set_authorized "$dir" 0
+    log ALERT "MANUAL-BLOCK bus=$1"
+    echo "${R}deauthorized${Z} $1"
+}
+
+# ------------------------------------------------------------- whitelist ----
+cmd_whitelist() {
+    local sub="${1:-list}"; shift || true
+    local f; f="$(wl_file)"
+    case "$sub" in
+        list)
+            if [[ ${1:-} == --json ]]; then json_whitelist; echo; return; fi
+            [[ -r $f ]] || { echo "(whitelist is empty)"; return; }
+            local n=0 line
+            while IFS= read -r line; do
+                [[ -z $line || $line == \#* ]] && continue
+                n=$((n+1)); printf '%2d) %s\n' "$n" "$line"
+            done < "$f"
+            (( n )) || echo "(whitelist is empty)" ;;
+        add)
+            need_root
+            valid_busid "${1:-}" || { echo "usage: usbfw whitelist add <busid>"; exit 2; }
+            [[ -e $USB_DEVICES/$1 ]] || { echo "no such device: $1"; exit 1; }
+            inspect_dev "$USB_DEVICES/$1"
+            whitelist_add "$VID" "$PID" "$SERIAL_T" "$FP" "$PRODUCT"
+            log INFO "WHITELIST-ADD id=$VID:$PID serial=$SERIAL_T fp=${FP:0:12}"
+            echo "whitelisted $VID:$PID ($PRODUCT)" ;;
+        current)
+            need_root
+            _wl() {
+                inspect_dev "$1"
+                if [[ $VERDICT == BLOCK && $AUTH == 1 || $VERDICT == BLOCK && $MODE == audit ]]; then
+                    whitelist_add "$VID" "$PID" "$SERIAL_T" "$FP" "$PRODUCT"
+                    echo "  + $BUSID $VID:$PID $PRODUCT [$CLASS_LABEL]"
+                fi
+            }
+            echo "Whitelisting attached devices that the policy would otherwise block:"
+            each_device _wl ;;
+        remove)
+            need_root
+            [[ ${1:-} =~ ^[0-9]+$ ]] || { echo "usage: usbfw whitelist remove <n>"; exit 2; }
+            [[ -r $f ]] || exit 1
+            local n=0 line tmp; tmp="$(mktemp)"
+            while IFS= read -r line || [[ -n $line ]]; do
+                if [[ -n $line && $line != \#* ]]; then
+                    n=$((n+1)); [[ $n == "$1" ]] && { log INFO "WHITELIST-REMOVE $line"; continue; }
+                fi
+                printf '%s\n' "$line" >> "$tmp"
+            done < "$f"
+            cat "$tmp" > "$f"; rm -f "$tmp"
+            echo "removed entry $1" ;;
+        *) usage; exit 2 ;;
+    esac
+}
+
+# -------------------------------------------------------------- lockdown ----
+cmd_lockdown() {
+    need_root
+    local want p target
+    case "${1:-}" in on) want="$AUTHORIZED_DEFAULT" ;; off) want=1 ;; *) usage; exit 2 ;; esac
+    for p in "$USB_DEVICES"/usb*; do
+        [[ -e $p/authorized_default ]] || continue
+        if ! printf '%s' "$want" > "$p/authorized_default" 2>/dev/null; then
+            [[ $want == 2 ]] && printf '0' > "$p/authorized_default" 2>/dev/null   # old kernel: no mode 2
+        fi
+        target="$(read_attr "$p/authorized_default")"
+        echo "${p##*/}: authorized_default=$target"
+    done
+    log INFO "LOCKDOWN $1 (authorized_default=$want)"
+}
+
+cmd_scan() {
+    need_root
+    _scan() { guard_device "$1"; }
+    each_device _scan
+    echo "scan complete; see: usbfw list"
+}
+
+cmd_panic() {
+    need_root
+    cmd_lockdown off
+    local p
+    for p in "$USB_DEVICES"/*; do
+        local n="${p##*/}"
+        is_root_hub "$n" && continue; is_interface "$n" && continue
+        set_authorized "$p" 1
+    done
+    log ALERT "PANIC: lockdown disabled, all devices authorized"
+    echo "${Y}All USB devices authorized and lockdown disabled.${Z}"
+}
+
+cmd_mounts() {
+    local f any=0
+    for f in "$USBFW_RUN"/mounts/*; do
+        [[ -r $f ]] || continue
+        any=1; printf '%-8s -> %s\n' "${f##*/}" "$(<"$f")"
+    done
+    (( any )) || echo "(no USB filesystems mounted by usbfw)"
+}
+
+cmd_log() {
+    local follow=0 n=40 a
+    for a in "$@"; do [[ $a == -f ]] && follow=1 || n="$a"; done
+    [[ $n =~ ^[0-9]+$ ]] || n=40
+    [[ -r $USBFW_LOG ]] || { echo "no log yet ($USBFW_LOG)"; exit 0; }
+    _color() { sed -e "s/\[ALERT\]/${R}[ALERT]${Z}/" -e "s/\[INFO\]/${G}[INFO]${Z}/" -e "s/\[AUDIT\]/${Y}[AUDIT]${Z}/"; }
+    if (( follow )); then tail -n "$n" -f "$USBFW_LOG" | _color; else tail -n "$n" "$USBFW_LOG" | _color; fi
+}
+
+# ------------------------------------------------------------------ main ----
+case "${1:-}" in
+    status)    if [[ ${2:-} == --json ]]; then json_status; echo; else cmd_status; fi ;;
+    state)     json_state ;;
+    config)    shift; cmd_config "$@" ;;
+    ui)        cmd_ui ;;
+    list|ls)   if [[ ${2:-} == --json ]]; then json_devices; echo; else cmd_list; fi ;;
+    allow)     shift; cmd_allow "$@" ;;
+    block)     shift; cmd_block "$@" ;;
+    whitelist|wl) shift; cmd_whitelist "$@" ;;
+    lockdown)  shift; cmd_lockdown "$@" ;;
+    scan)      cmd_scan ;;
+    mounts)    if [[ ${2:-} == --json ]]; then json_mounts; echo; else cmd_mounts; fi ;;
+    eject)     need_root; shift; "$SELF_DIR/usbfw-mount" umount "${1:-}" ;;
+    log)       shift; cmd_log "$@" ;;
+    panic)     cmd_panic ;;
+    version|-V|--version) echo "usbfw $USBFW_VERSION" ;;
+    ""|help|-h|--help)    usage ;;
+    *)         usage; exit 2 ;;
+esac

@@ -1,0 +1,20 @@
+[Unit]
+Description=usbfw web dashboard (listens on 127.0.0.1 only)
+After=usbfw-lockdown.service
+Wants=usbfw-lockdown.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/lib/usbfw/ui/usbfw-ui.py
+Restart=on-failure
+RestartSec=2
+# Defence in depth: the process runs as root (it writes /sys/.../authorized) so fence it in.
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+# (No ProtectSystem/PrivateTmp: those create a private mount namespace and would hide
+#  the USB mounts from 'usbfw eject'.)
+
+[Install]
+WantedBy=multi-user.target

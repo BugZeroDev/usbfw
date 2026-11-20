@@ -1,0 +1,24 @@
+# /etc/udev/rules.d/85-usbfw.rules  -  BadUSB & Peripheral Hardware Firewall
+#
+# STAGE 0  new USB host controller (e.g. hot-plugged Thunderbolt dock): lock it
+#          immediately.  (For boot-time controllers prefer the kernel parameter
+#          usbcore.authorized_default=0|2, plus usbfw-lockdown.service.)
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d6b", ATTR{bDeviceClass}=="09", ATTR{authorized_default}!="", \
+    ATTR{authorized_default}="0"
+
+# STAGE 1  every new USB *device* (not interface): inspect descriptors, decide.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", \
+    RUN+="/usr/local/sbin/usbfw-guard add $env{DEVPATH}"
+ACTION=="remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", \
+    RUN+="/usr/local/sbin/usbfw-guard remove $env{DEVPATH}"
+
+# STAGE 2  USB block devices with a filesystem: keep udisks/GNOME/KDE from
+#          automounting them with default (exec-capable) options, and mount them
+#          ourselves with noexec,nosuid,nodev.  systemd-run is needed because
+#          systemd-udevd lives in its own mount namespace.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", \
+    ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0", \
+    RUN+="/usr/bin/systemd-run --no-block --collect --unit=usbfw-mount-%k /usr/local/sbin/usbfw-mount mount %k"
+
+ACTION=="remove", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", \
+    RUN+="/usr/bin/systemd-run --no-block --collect --unit=usbfw-umount-%k /usr/local/sbin/usbfw-mount umount %k"

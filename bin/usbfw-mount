@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  usbfw-mount  -  mount USB filesystems with mandatory hardening flags
+#
+#    usbfw-mount mount  sdb1          (called from udev via systemd-run)
+#    usbfw-mount umount sdb1          (called on device removal)
+#    usbfw-mount opts   vfat          (print the options that would be used)
+#
+#  Why systemd-run?  systemd-udevd runs in its own (slave) mount namespace, so a
+#  mount done directly from a RUN+= program would be invisible to the desktop.
+# ============================================================================
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+for _c in "$SELF_DIR/../lib/usbfw-lib.sh" /usr/local/lib/usbfw/usbfw-lib.sh; do
+    # shellcheck source=../lib/usbfw-lib.sh
+    [[ -r $_c ]] && { . "$_c"; break; }
+done
+declare -F build_mount_opts >/dev/null || { echo "usbfw-mount: library not found" >&2; exit 1; }
+load_config
+
+STATE="$USBFW_RUN/mounts"
+mkdir -p "$STATE" 2>/dev/null
+
+# one mount operation at a time (udev fires add events for disk + partitions in parallel)
+exec 9>"$USBFW_RUN/mount.lock"
+flock 9
+
+devname_ok() { [[ $1 =~ ^[a-zA-Z0-9_-]+$ ]]; }
+
+do_mount() {
+    local name="${1##*/}"
+    devname_ok "$name" || { log ERROR "mount: bad device name"; return 1; }
+    local dev="/dev/$name"
+    [[ -b $dev ]] || { log ERROR "mount: $dev is not a block device"; return 1; }
+    [[ -e $STATE/$name ]] && return 0                      # already mounted by us
+
+    # --- 1. filesystem allow-list (kernel FS drivers are attack surface) ----
+    local fs label uuid
+    fs="$(blkid -o value -s TYPE  "$dev" 2>/dev/null)"
+    label="$(blkid -o value -s LABEL "$dev" 2>/dev/null)"
+    uuid="$(blkid -o value -s UUID  "$dev" 2>/dev/null)"
+    if [[ -z $fs ]]; then log WARN "mount: $name has no recognisable filesystem"; return 1; fi
+    if ! fs_allowed "$fs"; then
+        log ALERT "MOUNT-DENIED $name: filesystem '$(sanitize "$fs")' not in ALLOWED_FS"
+        return 1
+    fi
+
+    # --- 2. build options ------------------------------------------------------
+    resolve_mount_user
+    local type="$fs"
+    if [[ $fs == ntfs ]]; then
+        if grep -qw ntfs3 /proc/filesystems 2>/dev/null; then type=ntfs3; else type=ntfs-3g; fi
+    fi
+    local opts; opts="$(build_mount_opts "$type" "$M_UID" "$M_GID")"
+
+    # --- 3. mount point: label (sanitised) or UUID, never raw device strings --
+    local base; base="$(sanitize "${label:-${uuid:-$name}}")"; base="${base// /_}"
+    [[ -z $base || $base == .* ]] && base="$name"
+    local mp="$MOUNT_BASE/$base"
+    [[ -e $mp ]] && mp="$MOUNT_BASE/$base-$name"
+    mkdir -p "$MOUNT_BASE" && mkdir -m 0755 "$mp" || { log ERROR "mount: cannot create mountpoint"; return 1; }
+
+    # --- 4. mount ----------------------------------------------------------------
+    if ! mount -t "$type" -o "$opts" -- "$dev" "$mp" 2>/dev/null; then
+        log ERROR "MOUNT-FAIL $name type=$type opts=$opts"
+        rmdir "$mp" 2>/dev/null; return 1
+    fi
+
+    # --- 5. VERIFY: read the live options back from the kernel's mount table.
+    #        Some helpers (FUSE etc.) can silently drop flags; if any are
+    #        missing we refuse to keep the mount.
+    local live missing="" f
+    live="$(findmnt -n -o OPTIONS --mountpoint "$mp" 2>/dev/null)"
+    for f in noexec nosuid nodev; do
+        [[ ",$live," == *",$f,"* ]] || missing+="$f "
+    done
+    if [[ -n $missing ]]; then
+        log ALERT "MOUNT-UNSAFE $name: kernel did not apply [$missing] -> unmounting"
+        umount -l "$mp" 2>/dev/null; rmdir "$mp" 2>/dev/null
+        return 1
+    fi
+
+    printf '%s\n' "$mp" > "$STATE/$name"
+    log INFO "MOUNT  $name -> $mp type=$type opts=$live"
+    return 0
+}
+
+do_umount() {
+    local name="${1##*/}"
+    devname_ok "$name" || return 1
+    [[ -r $STATE/$name ]] || return 0
+    local mp; IFS= read -r mp < "$STATE/$name"
+    umount -l -- "$mp" 2>/dev/null
+    rmdir "$mp" 2>/dev/null
+    rm -f "$STATE/$name"
+    log INFO "UMOUNT $name ($mp)"
+}
+
+case "${1:-}" in
+    mount)  do_mount  "${2:-}" ;;
+    umount) do_umount "${2:-}" ;;
+    opts)   build_mount_opts "${2:-vfat}" 1000 1000; echo ;;
+    *)      echo "usage: usbfw-mount mount|umount <dev>  |  opts <fstype>" >&2; exit 2 ;;
+esac

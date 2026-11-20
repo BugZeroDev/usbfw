@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "usbfw: start sandbox (dashboard + fake USB devices)", "type": "shell",
+      "command": "./tools/dev-sandbox.sh start", "isBackground": true, "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always" } },
+    { "label": "usbfw: plug in BadUSB (sandbox)", "type": "shell", "command": "./tools/dev-sandbox.sh plug-badusb", "problemMatcher": [] },
+    { "label": "usbfw: plug in flash drive (sandbox)", "type": "shell", "command": "./tools/dev-sandbox.sh plug-drive", "problemMatcher": [] },
+    { "label": "usbfw: list devices (sandbox)", "type": "shell", "command": "./tools/dev-sandbox.sh cli list", "problemMatcher": [] },
+    { "label": "usbfw: run engine tests", "type": "shell", "command": "./tests/run_tests.sh", "problemMatcher": [], "group": "test" },
+    { "label": "usbfw: run dashboard API tests", "type": "shell", "command": "./tests/test_ui.sh", "problemMatcher": [], "group": "test" },
+    { "label": "usbfw: run ALL tests (no root)", "dependsOrder": "sequence",
+      "dependsOn": ["usbfw: run engine tests", "usbfw: run dashboard API tests"], "problemMatcher": [], "group": { "kind": "test", "isDefault": true } },
+    { "label": "usbfw: build standalone demo page", "type": "shell", "command": "./tools/build-demo.sh usbfw-dashboard-demo.html", "problemMatcher": [] },
+    { "label": "usbfw: stop sandbox", "type": "shell", "command": "./tools/dev-sandbox.sh stop", "problemMatcher": [] }
+  ]
+}
