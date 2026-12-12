@@ -156,3 +156,4 @@ devices, and no Windows port.
 4. `udev(7)`, `udevadm(8)`, `systemd-run(1)`, `mount(8)`, `findmnt(8)`.
 5. Nohl, K., Krißler, S., Lehmann, J. — *BadUSB — On Accessories that Turn Evil* (Black Hat USA 2014).
 6. USBGuard project documentation (`usbguard.github.io`) — a production implementation of the same kernel mechanism.
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
