@@ -33,7 +33,7 @@ with `noexec,nosuid,nodev`.
 
 The firewall engine is pure Bash (+ a udev rule and systemd units). The optional **web dashboard** adds a ~250-line
 Python backend (standard library only) and a dependency-free HTML/CSS/JS front end, so people can interact with it
-without touching a terminal.
+without touching a terminal, Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 
 ---
 
@@ -226,7 +226,7 @@ The dashboard runs as root (it writes `/sys/.../authorized`), so it is built def
 * Listens on **127.0.0.1 only**; the server refuses any other bind address. The systemd unit also sets `IPAddressDeny=any` + `IPAddressAllow=localhost`.
 * **Bearer token** (192-bit random, `/etc/usbfw/ui.token`, mode 0600), compared in constant time. The token travels in the URL *fragment* (never sent to the server, never logged) and is removed from the address bar after load. It is **not** accepted in query strings.
 * **DNS-rebinding / CSRF:** the `Host` header must be loopback:port, `Origin` (if present) must match, POST bodies must be `application/json`, ≤ 4 KiB.
-* **No shell:** the backend runs `usbfw` with an argv list. Every argument is checked against a strict regex or allow-list (bus IDs, device names, config keys *and* values) and the CLI validates again.
+* **No shell:** the backend runs `usbfw` with an argv list. Every argument is checked against a strict regex or allow-list (bus IDs, device names, config keys *and* values) and the CLI validates again, Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 * **XSS:** device names are attacker-controlled. The server sanitizes them, the front end only uses `textContent` (never `innerHTML`; a test greps for it), and a strict CSP forbids inline script and external resources.
 
 ### HTTP API (for scripting)
@@ -300,7 +300,7 @@ node now appears in `/proc/bus/input/devices`.
   is defence in depth (nosuid/nodev, fmask, read-only option, FS allow-list), not a complete sandbox.
 * **Devices that enumerate honestly as one thing and later re-enumerate as another** produce a *new* add event and are judged
   again, but a device that is a legitimate keyboard from the start is a keyboard — behavioural detection (typing speed,
-  `evdev` timing) is out of scope (see future work).
+  `evdev` timing) is out of scope (see future work), Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 * **Boot window:** devices present before `usbfw-lockdown.service` runs are caught by `usbfw scan`, but for a zero-gap use
   the `usbcore.authorized_default` kernel parameter.
 * **Not covered:** DMA attacks (Thunderbolt/PCIe → use IOMMU), malicious *firmware* of a whitelisted device, Bluetooth/Wi-Fi.
