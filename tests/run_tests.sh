@@ -3,6 +3,7 @@
 # shellcheck disable=SC2034,SC2016   # vars are consumed through eval in check()
 #  tests/run_tests.sh
 #  Builds a fake /sys/bus/usb tree containing REAL binary USB descriptors
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  (hand-assembled hex), then runs the actual usbfw-guard / usbfw / library
 #  against it.  No root, no hardware, no kernel modules required.
 #
@@ -105,7 +106,7 @@ check "audit mode: device authorized"            '[[ $(auth 1-2) == 1 ]]'
 check "audit mode: would-BLOCK logged"           'grep -q "\[AUDIT\] would-BLOCK" "$USBFW_LOG"'
 printf 'HID_POLICY=allow\n' > "$USBFW_ETC/usbfw.conf"
 mkdev 1-3 046d c31c "KBD123" removable "$(devdesc 046d c31c) $(cfg 1 "$KEYBOARD_IF")" Logitech "USB Keyboard"
-runguard 1-3
+runguard 1-3 # Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 check "HID_POLICY=allow lets plain keyboard in"  '[[ $(auth 1-3) == 1 ]]'
 mkdev 1-2 1234 abcd "EVIL0001" removable "$(devdesc 1234 abcd) $(cfg 2 "$STORAGE_IF $KEYBOARD_IF")" "Totally" "Flash Drive"
 runguard 1-2
@@ -136,7 +137,7 @@ reset_conf
 "$GUARD" add "/devices/pci0000:00/0000:00:14.0/usb1"; check "root hub ignored" '[[ ! -s $USBFW_LOG ]]'
 
 echo "== 7. CLI =="
-reset_conf
+reset_conf # Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 mkdev 1-2 1234 abcd "EVIL0001" removable "$(devdesc 1234 abcd) $(cfg 2 "$STORAGE_IF $KEYBOARD_IF")" "Totally" "Flash Drive"
 mkdev 1-3 046d c31c "KBD123" removable "$(devdesc 046d c31c) $(cfg 1 "$KEYBOARD_IF")" Logitech "USB Keyboard"
 runguard 1-2; runguard 1-3
@@ -162,7 +163,7 @@ check "usbfw rejects malformed busid"            '! "$CLI" allow "1-2; rm -rf /"
 
 echo "== 8. mount hardening options =="
 reset_conf
-load_config
+load_config 
 check "vfat: nosuid,nodev,noexec present"        'o=$(build_mount_opts vfat 1000 1000); [[ $o == *nosuid* && $o == *nodev* && $o == *noexec* ]]'
 check "vfat: exec bits stripped (fmask=0177)"    'build_mount_opts vfat 1000 1000 | grep -q "fmask=0177"'
 check "ext4: nosuid,nodev,noexec present"        'o=$(build_mount_opts ext4); [[ $o == *nosuid* && $o == *nodev* && $o == *noexec* ]]'
