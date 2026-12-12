@@ -7,6 +7,7 @@
 #
 #  Flow (add):
 #    kernel enumerates device  ->  usbcore reads descriptors  ->  authorized=0
+#    Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #    (no driver bound)         ->  uevent  ->  udev rule  ->  THIS SCRIPT
 #    -> parse descriptors -> policy decision -> write 1 to sysfs `authorized`
 #       (or leave it 0 = the HID/storage drivers never attach).
@@ -24,7 +25,7 @@ declare -F guard_device >/dev/null || { echo "usbfw-guard: library not found" >&
 load_config
 
 action="${1:-}"; devpath="${2:-${DEVPATH:-}}"
-
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 # DEVPATH comes from the kernel, but validate anyway: no traversal, sane charset
 [[ $devpath =~ ^/devices/[A-Za-z0-9_:./@+-]+$ ]] || exit 0
 [[ $devpath == *..* ]] && exit 0
