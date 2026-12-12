@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 # ============================================================================
 #  usbfw  -  command line interface of the BadUSB & Peripheral Hardware Firewall
 # ============================================================================
@@ -96,7 +97,7 @@ json_status() {
     printf '{"version":"%s","mode":"%s","hid_policy":"%s","net_policy":"%s","lockdown":{"controllers":%d,"locked":%d,"active":%s},"whitelist":%d,"authorized":%d,"held":%d,"alerts":%d}' \
         "$(json_esc "$USBFW_VERSION")" "$(json_esc "$MODE")" "$(json_esc "$HID_POLICY")" "$(json_esc "$NET_POLICY")" \
         "$ST_HC" "$ST_LOCKED" "$(jb $active)" "$ST_WL" "$ST_AUTH" "$ST_HELD" "$ST_ALERTS"
-}
+} # Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 
 json_devices() {
     local first=1 p name k classes ifaces wl bad internal
@@ -280,7 +281,7 @@ cmd_whitelist() {
             whitelist_add "$VID" "$PID" "$SERIAL_T" "$FP" "$PRODUCT"
             log INFO "WHITELIST-ADD id=$VID:$PID serial=$SERIAL_T fp=${FP:0:12}"
             echo "whitelisted $VID:$PID ($PRODUCT)" ;;
-        current)
+        current) #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
             need_root
             _wl() {
                 inspect_dev "$1"
