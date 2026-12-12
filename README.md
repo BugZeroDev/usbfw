@@ -1,3 +1,20 @@
+Copyright and License
+
+Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
+
+This repository is publicly available for viewing and code review.
+
+No license is granted to copy, modify, redistribute, sublicense,
+or commercially use this code without prior written permission
+from the copyright owner, except for rights provided under
+GitHub's Terms of Service or applicable law.
+
+All rights not expressly granted are reserved.
+
+For permission to use this code, please contact the copyright owner.
+
+
+
 # usbfw — BadUSB & Peripheral Hardware Firewall (Linux, Bash)
 
 A kernel-event USB guard for Linux. Every new USB device is **held by the kernel in an unauthorized state**, its raw
