@@ -12,6 +12,6 @@ ExecStart=/usr/local/sbin/usbfw lockdown on
 # Re-evaluate devices that were plugged in before this service started
 ExecStart=/usr/local/sbin/usbfw scan
 ExecStop=/usr/local/sbin/usbfw lockdown off
-
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 [Install]
 WantedBy=sysinit.target
