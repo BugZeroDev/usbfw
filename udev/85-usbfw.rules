@@ -1,6 +1,7 @@
 # /etc/udev/rules.d/85-usbfw.rules  -  BadUSB & Peripheral Hardware Firewall
 #
 # STAGE 0  new USB host controller (e.g. hot-plugged Thunderbolt dock): lock it
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #          immediately.  (For boot-time controllers prefer the kernel parameter
 #          usbcore.authorized_default=0|2, plus usbfw-lockdown.service.)
 ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d6b", ATTR{bDeviceClass}=="09", ATTR{authorized_default}!="", \
