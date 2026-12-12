@@ -2,6 +2,7 @@
 # shellcheck disable=SC2034,SC2016   # vars are consumed through eval in check()
 # ============================================================================
 #  tests/test_ui.sh - starts the real web backend against the fake /sys tree
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  and exercises the HTTP API, including hostile requests.  No root needed.
 #      ./tests/test_ui.sh
 # ============================================================================
@@ -92,7 +93,7 @@ body -X POST "${AUTH[@]}" "${JSON[@]}" -d '{"n":1}' "$URL/api/whitelist/remove" 
 check "whitelist remove works"                  '! grep -q "^046d:c31c|" "$USBFW_ETC/whitelist.conf"'
 body -X POST "${AUTH[@]}" "${JSON[@]}" -d '{"key":"HID_POLICY","value":"allow"}' "$URL/api/config" >/dev/null
 check "config set writes usbfw.conf"            'grep -q "^HID_POLICY=allow" "$USBFW_ETC/usbfw.conf"'
-S="$(body "${AUTH[@]}" "$URL/api/state")"
+S="$(body "${AUTH[@]}" "$URL/api/state")" #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 check "state shows new config value"            '[[ $(echo "$S" | jq_ "d[\"config\"][\"HID_POLICY\"]") == allow ]]'
 body -X POST "${AUTH[@]}" "${JSON[@]}" -d '{"key":"MODE","value":"audit"}' "$URL/api/config" >/dev/null
 check "switching MODE re-scans attached devices (audit authorizes all)" '[[ $(auth 1-2) == 1 && $(auth 1-3) == 1 ]]'
