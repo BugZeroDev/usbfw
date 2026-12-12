@@ -2,6 +2,7 @@
 # ============================================================================
 #  tools/build-demo.sh - bundle the dashboard into ONE standalone HTML file
 #  that runs in demo mode (mock data, no backend, no root).  Handy for
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  screenshots in the report and for presenting the UI on any machine.
 #
 #      ./tools/build-demo.sh [output.html]        default: usbfw-dashboard-demo.html
@@ -23,3 +24,4 @@ assert "href=\"style.css\"" not in html and "src=\"app.js\"" not in html
 pathlib.Path(out).write_text(html)
 print(f"wrote {out} ({len(html)//1024} KiB) - open it in any browser")
 PY
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
