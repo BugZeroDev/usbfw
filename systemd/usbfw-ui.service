@@ -15,6 +15,6 @@ IPAddressDeny=any
 IPAddressAllow=localhost
 # (No ProtectSystem/PrivateTmp: those create a private mount namespace and would hide
 #  the USB mounts from 'usbfw eject'.)
-
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 [Install]
 WantedBy=multi-user.target
