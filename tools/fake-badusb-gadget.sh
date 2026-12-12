@@ -3,6 +3,7 @@
 #  tools/fake-badusb-gadget.sh     (TEST TOOL - enumeration only, sends NO keystrokes)
 #
 #  Creates a USB *gadget* that presents itself as "Flash Drive + Keyboard" - the
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  descriptor layout of a BadUSB device - so you can watch the firewall react.
 #  It defines a boot-protocol keyboard interface but never writes a single HID
 #  report, so nothing is ever typed.
@@ -70,7 +71,7 @@ up() {
     ls /sys/class/udc | head -n1 > "$G/UDC"
     echo "Gadget is up. Now run:   sudo usbfw list      and      sudo usbfw log 5"
     echo "Kernel view:             dmesg | tail      (look for 'Device is not authorized for usage')"
-}
+} #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 
 down() {
     [[ -d $G ]] || { echo "nothing to remove"; return; }
