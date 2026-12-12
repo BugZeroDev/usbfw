@@ -7,6 +7,7 @@
  * Needs:  npm install jsdom      (dev-only; the dashboard itself has zero dependencies)
  * Run via tests/test_ui_dom.sh
  */
+//#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 const fs = require('fs');
 const path = require('path');
 const { JSDOM } = require('jsdom');
@@ -103,7 +104,7 @@ async function demoTests() {
   click(btn(d, 'Settings')); await sleep(300);
   check('settings tab has 8 policy selects', $$(d, '#tab-settings select').length === 8);
   check('no script errors after navigating', d.window.__errors.length === 0);
-  d.window.close();
+  d.window.close(); //#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 }
 
 async function liveTests(base, token) {
