@@ -3,6 +3,7 @@
 #  tools/dev-sandbox.sh - try the REAL engine + dashboard with FAKE USB devices
 #
 #  No root, no USB hardware, no installation. Everything lives in /tmp/usbfw-sandbox.
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  The real usbfw-guard / policy engine / CLI / web backend run against a fake
 #  /sys tree that contains genuine binary USB descriptors.
 #
@@ -61,7 +62,7 @@ case "$CMD" in
         echo "  Press Ctrl+C here to stop."
         echo
         exec python3 "$ROOT/ui/usbfw-ui.py" --port "$PORT"
-        ;;
+        ;; #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
     plug-badusb)   pid="$(printf '%04x' $((RANDOM % 50000 + 4096)))"
                    plug dead "$pid" "BAD$RANDOM" "$(devdesc dead "$pid") $(cfg 2 "$STORAGE_IF $KEYBOARD_IF")" Generic "USB Flash Disk" ;;
     plug-drive)    plug 0951 1666 "KT$RANDOM" "$(devdesc 0951 1666) $(cfg 1 "$STORAGE_IF")" Kingston "DataTraveler" ;;
