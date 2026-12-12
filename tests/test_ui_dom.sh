@@ -5,6 +5,7 @@
 #    cd tests && npm install jsdom && cd .. && ./tests/test_ui_dom.sh
 #
 #  Runs the dashboard JS in jsdom twice: against built-in mock data (demo mode)
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  and against the REAL backend + Bash engine + fake sysfs tree.
 # ============================================================================
 set -u
@@ -26,7 +27,7 @@ for b in 1-1 1-2 1-3 1-4; do "$GUARD" add "$(devpath "$b")"; done
 
 PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 TOKEN="fedcba9876543210fedcba9876543210fedcba9876543210"
-printf '%s\n' "$TOKEN" > "$T/ui.token"
+printf '%s\n' "$TOKEN" > "$T/ui.token" #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 export USBFW_UI_TOKEN_FILE="$T/ui.token" USBFW_BIN="$CLI"
 python3 "$ROOT/ui/usbfw-ui.py" --port "$PORT" >"$T/server.log" 2>&1 &
 SRV_PID=$!
