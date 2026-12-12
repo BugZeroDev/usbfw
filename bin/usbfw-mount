@@ -7,6 +7,7 @@
 #    usbfw-mount opts   vfat          (print the options that would be used)
 #
 #  Why systemd-run?  systemd-udevd runs in its own (slave) mount namespace, so a
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  mount done directly from a RUN+= program would be invisible to the desktop.
 # ============================================================================
 set -u
@@ -19,7 +20,7 @@ for _c in "$SELF_DIR/../lib/usbfw-lib.sh" /usr/local/lib/usbfw/usbfw-lib.sh; do
     [[ -r $_c ]] && { . "$_c"; break; }
 done
 declare -F build_mount_opts >/dev/null || { echo "usbfw-mount: library not found" >&2; exit 1; }
-load_config
+load_config #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 
 STATE="$USBFW_RUN/mounts"
 mkdir -p "$STATE" 2>/dev/null
@@ -67,7 +68,7 @@ do_mount() {
     if ! mount -t "$type" -o "$opts" -- "$dev" "$mp" 2>/dev/null; then
         log ERROR "MOUNT-FAIL $name type=$type opts=$opts"
         rmdir "$mp" 2>/dev/null; return 1
-    fi
+    fi #  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 
     # --- 5. VERIFY: read the live options back from the kernel's mount table.
     #        Some helpers (FUSE etc.) can silently drop flags; if any are
