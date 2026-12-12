@@ -5,6 +5,7 @@
 #  Real kernel test for the storage half of the project: creates filesystem
 #  images, attaches them as loop block devices, runs usbfw-mount on them and
 #  verifies what the kernel actually enforces (noexec / nosuid / nodev).
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 # ============================================================================
 set -u
 [[ $EUID -eq 0 ]] || { echo "run as root: sudo $0"; exit 1; }
@@ -64,7 +65,7 @@ for fs in vfat ext4; do
 done
 
 echo "== filesystem allow-list =="
-name="$(mkimg ext2 "EXT2")"
+name="$(mkimg ext2 "EXT2")" # Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 printf 'MOUNT_BASE=%s/mnt\nMOUNT_USER=0\nALLOWED_FS="vfat"\n' "$T" > "$USBFW_ETC/usbfw.conf"
 "$MOUNTER" mount "$name"
 check "ext2 refused when ALLOWED_FS=vfat"             '[[ ! -e $USBFW_RUN/mounts/$name ]] && grep -q MOUNT-DENIED "$USBFW_LOG"'
