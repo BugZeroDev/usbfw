@@ -5,7 +5,7 @@
 #  usbfw-lib.sh  -  shared library for the BadUSB & Peripheral Hardware Firewall
 #
 #  Sourced by: usbfw-guard (udev hook), usbfw (CLI), usbfw-mount (secure mounter)
-# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
+#  Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 #  Everything that touches the kernel goes through SYSFS_ROOT so the whole
 #  engine can be tested against a fake /sys tree (see tests/run_tests.sh).
 # ============================================================================
