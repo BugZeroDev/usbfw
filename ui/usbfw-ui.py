@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]
+# All Rights Reserved.
 """
 usbfw-ui - local web dashboard for the BadUSB & Peripheral Hardware Firewall.
 
