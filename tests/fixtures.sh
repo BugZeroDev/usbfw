@@ -3,6 +3,7 @@
 # ============================================================================
 #  tests/fixtures.sh - fake /sys/bus/usb tree + hand-assembled USB descriptors
 #  Sourced by run_tests.sh and test_ui.sh.  Expects $ROOT and $T to be set.
+# Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 # ============================================================================
 export SYSFS_ROOT="$T/sys" USBFW_ETC="$T/etc" USBFW_RUN="$T/run" USBFW_LOG="$T/usbfw.log"
 export USBFW_TEST=1 USBFW_NO_SYSLOG=1
@@ -35,7 +36,7 @@ mkdev() {   # busid vid pid serial removable "descriptor-hex"  [manufacturer pro
     printf '0\n' > "$d/authorized"
     hex2bin "$6" "$d/descriptors"
     ln -sfn "$d" "$SYSFS_ROOT/bus/usb/devices/$1"
-}
+} # Copyright (c) 2026 [Md. Abir Hossain Noyon]. All Rights Reserved.
 devpath()  { echo "/devices/pci0000:00/0000:00:14.0/usb1/$1"; }
 auth()     { tr -d '\n' < "$SYSFS_ROOT/devices/pci0000:00/0000:00:14.0/usb1/$1/authorized"; }
 runguard() { "$GUARD" add "$(devpath "$1")"; }
